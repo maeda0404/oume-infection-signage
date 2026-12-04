@@ -9,12 +9,7 @@ data/status.json 生成スクリプト
 ・東京都全体 インフルエンザ定点当たり報告数
 ・東京都全体 新型コロナ定点当たり報告数
 
-データ取得元
-・東京都西多摩保健所 感染症週報PDF
-・東京都感染症情報センター インフルエンザ患者報告数Excel
-・東京都感染症情報センター 東京都感染症週報PDF
-
-取得失敗時は、前回のstatus.jsonに有効な値があれば維持する。
+取得失敗時は前回の有効値を維持する。
 取得できなかった値を0.00として出力しない。
 """
 
@@ -34,9 +29,9 @@ from openpyxl import load_workbook
 from pypdf import PdfReader
 
 
-# =============================================================================
+# ============================================================
 # 基本設定
-# =============================================================================
+# ============================================================
 
 JST = timezone(timedelta(hours=9))
 
@@ -70,12 +65,11 @@ USER_AGENT = (
 )
 
 
-# =============================================================================
+# ============================================================
 # HTMLリンク解析
-# =============================================================================
+# ============================================================
 
 class LinkParser(HTMLParser):
-    """HTML内のリンク先と表示文字列を抽出する。"""
 
     def __init__(self):
         super().__init__()
@@ -84,50 +78,49 @@ class LinkParser(HTMLParser):
         self.current_text = []
 
     def handle_starttag(self, tag, attrs):
+
         if tag.lower() != "a":
             return
 
         attributes = dict(attrs)
+
         self.current_href = attributes.get("href")
         self.current_text = []
 
     def handle_data(self, data):
+
         if self.current_href is not None:
             self.current_text.append(data)
 
     def handle_endtag(self, tag):
-        if (
-            tag.lower() == "a"
-            and self.current_href is not None
-        ):
-            self.links.append(
-                {
-                    "href": self.current_href,
-                    "text": " ".join(self.current_text),
-                }
-            )
+
+        if tag.lower() == "a" and self.current_href is not None:
+
+            self.links.append({
+                "href": self.current_href,
+                "text": " ".join(self.current_text),
+            })
 
             self.current_href = None
             self.current_text = []
 
 
-# =============================================================================
+# ============================================================
 # 通信処理
-# =============================================================================
+# ============================================================
 
 def fetch_bytes(url, retries=3):
-    """指定URLからバイトデータを取得する。"""
 
     last_error = None
 
     for attempt in range(1, retries + 1):
+
         try:
+
             separator = "&" if "?" in url else "?"
 
             cache_buster = int(
-                datetime.now(
-                    timezone.utc
-                ).timestamp()
+                datetime.now(timezone.utc).timestamp()
             )
 
             request = urllib.request.Request(
@@ -139,8 +132,7 @@ def fetch_bytes(url, retries=3):
                         "application/vnd.openxmlformats-officedocument."
                         "spreadsheetml.sheet,"
                         "application/vnd.ms-excel,"
-                        "text/html,"
-                        "*/*"
+                        "text/html,*/*"
                     ),
                     "Cache-Control": "no-cache",
                     "Pragma": "no-cache",
@@ -151,6 +143,7 @@ def fetch_bytes(url, retries=3):
                 request,
                 timeout=45,
             ) as response:
+
                 raw = response.read()
 
             if raw[:2] == b"\x1f\x8b":
@@ -159,6 +152,7 @@ def fetch_bytes(url, retries=3):
             return raw
 
         except Exception as error:
+
             last_error = error
 
             print(
@@ -173,13 +167,13 @@ def fetch_bytes(url, retries=3):
 
 
 def decode_html(raw):
-    """HTMLバイト列を文字列へ変換する。"""
 
     for encoding in (
         "utf-8",
         "cp932",
         "shift_jis",
     ):
+
         try:
             return raw.decode(encoding)
 
@@ -193,19 +187,17 @@ def decode_html(raw):
 
 
 def fetch_text(url):
-    """指定URLからHTMLテキストを取得する。"""
 
     return decode_html(
         fetch_bytes(url)
     )
 
 
-# =============================================================================
+# ============================================================
 # 共通処理
-# =============================================================================
+# ============================================================
 
 def normalize_text(value):
-    """文字列の全角記号と横方向の空白を正規化する。"""
 
     if value is None:
         return ""
@@ -219,15 +211,11 @@ def normalize_text(value):
         "－": "-",
         "―": "-",
         "〜": "～",
-        "~": "～",
         "／": "/",
     }
 
     for before, after in replacements.items():
-        text = text.replace(
-            before,
-            after,
-        )
+        text = text.replace(before, after)
 
     return re.sub(
         r"[ \t\r\f\v]+",
@@ -237,7 +225,6 @@ def normalize_text(value):
 
 
 def compact_text(value):
-    """解析用に空白をすべて除去する。"""
 
     return re.sub(
         r"\s+",
@@ -247,7 +234,6 @@ def compact_text(value):
 
 
 def extract_links(html, base_url):
-    """HTMLから絶対URLとリンク文字列を取得する。"""
 
     parser = LinkParser()
     parser.feed(html)
@@ -255,41 +241,31 @@ def extract_links(html, base_url):
     results = []
 
     for item in parser.links:
+
         href = item.get("href")
 
         if not href:
             continue
 
-        results.append(
-            {
-                "url": urljoin(
-                    base_url,
-                    unescape(href),
-                ),
-                "label": normalize_text(
-                    unescape(
-                        item.get("text", "")
-                    )
-                ),
-            }
-        )
+        results.append({
+            "url": urljoin(
+                base_url,
+                unescape(href),
+            ),
+            "label": normalize_text(
+                unescape(item.get("text", ""))
+            ),
+        })
 
     return results
 
 
 def number(value):
-    """セル値や文字列をfloatへ変換する。"""
 
-    if (
-        value is None
-        or isinstance(value, bool)
-    ):
+    if value is None or isinstance(value, bool):
         return None
 
-    if isinstance(
-        value,
-        (int, float),
-    ):
+    if isinstance(value, (int, float)):
         return float(value)
 
     text = compact_text(value)
@@ -311,18 +287,13 @@ def number(value):
 
 
 def iso_week_period(year, week):
-    """ISO週番号から月曜日～日曜日の期間を生成する。"""
 
     monday = date.fromisocalendar(
-        year,
-        week,
-        1,
+        year, week, 1
     )
 
     sunday = date.fromisocalendar(
-        year,
-        week,
-        7,
+        year, week, 7
     )
 
     return (
@@ -332,38 +303,19 @@ def iso_week_period(year, week):
 
 
 def previous_iso_week(year, week):
-    """指定したISO週の前週を返す。"""
 
-    current_monday = date.fromisocalendar(
-        year,
-        week,
-        1,
+    monday = date.fromisocalendar(
+        year, week, 1
     )
 
-    previous_monday = (
-        current_monday
-        - timedelta(days=7)
-    )
+    previous = (
+        monday - timedelta(days=7)
+    ).isocalendar()
 
-    previous_iso = (
-        previous_monday.isocalendar()
-    )
-
-    return (
-        previous_iso.year,
-        previous_iso.week,
-    )
+    return previous.year, previous.week
 
 
 def determine_level(value):
-    """
-    定点当たり報告数を表示区分へ変換する。
-
-    1未満：非流行
-    1以上10未満：流行中
-    10以上30未満：注意報レベル
-    30以上：警報レベル
-    """
 
     if value is None:
         return "確認中"
@@ -389,14 +341,11 @@ def make_record(
     source_name,
     source_url,
 ):
-    """感染症1件分のデータを生成する。"""
 
     difference = None
 
-    if (
-        value is not None
-        and previous_value is not None
-    ):
+    if value is not None and previous_value is not None:
+
         difference = round(
             value - previous_value,
             2,
@@ -419,7 +368,6 @@ def make_record(
 
 
 def extract_pdf_text(pdf_bytes):
-    """PDF全ページからテキストを抽出する。"""
 
     if not pdf_bytes.startswith(b"%PDF"):
         raise ValueError(
@@ -436,10 +384,12 @@ def extract_pdf_text(pdf_bytes):
         reader.pages,
         start=1,
     ):
+
         try:
             text = page.extract_text() or ""
 
         except Exception as error:
+
             print(
                 f"PDF {page_number}ページ目の"
                 f"テキスト抽出エラー: {error}"
@@ -458,12 +408,11 @@ def extract_pdf_text(pdf_bytes):
     return "\n".join(pages)
 
 
-# =============================================================================
+# ============================================================
 # 前回データ
-# =============================================================================
+# ============================================================
 
 def empty_status():
-    """初期状態を生成する。"""
 
     return {
         "nishitama": {
@@ -478,12 +427,12 @@ def empty_status():
 
 
 def load_previous_status():
-    """前回のstatus.jsonを読み込む。"""
 
     if not STATUS_FILE.exists():
         return empty_status()
 
     try:
+
         value = json.loads(
             STATUS_FILE.read_text(
                 encoding="utf-8"
@@ -494,6 +443,7 @@ def load_previous_status():
             return value
 
     except Exception as error:
+
         print(
             "前回status.json読込エラー:",
             repr(error),
@@ -507,7 +457,6 @@ def get_previous_record(
     group_name,
     infection_name,
 ):
-    """前回データから指定感染症のデータを取得する。"""
 
     group = previous.get(
         group_name,
@@ -534,7 +483,6 @@ def fallback_record(
     infection_name,
     source_url,
 ):
-    """取得失敗時に前回値を維持する。"""
 
     old = get_previous_record(
         previous,
@@ -543,6 +491,7 @@ def fallback_record(
     )
 
     if old.get("perSentinel") is not None:
+
         return {
             **old,
             "dataStatus": "取得失敗・前回値を維持",
@@ -564,12 +513,11 @@ def fallback_record(
     }
 
 
-# =============================================================================
+# ============================================================
 # 西多摩保健所
-# =============================================================================
+# ============================================================
 
 def calculate_link_score(label, url):
-    """西多摩週報らしいリンクを点数化する。"""
 
     text = compact_text(
         f"{label} {url}"
@@ -599,7 +547,6 @@ def calculate_link_score(label, url):
 
 
 def find_latest_nishitama_report_url(page_html):
-    """西多摩保健所ページから最新週報リンクを取得する。"""
 
     candidates = []
 
@@ -609,6 +556,7 @@ def find_latest_nishitama_report_url(page_html):
             NISHITAMA_WEEKLY_PAGE_URL,
         )
     ):
+
         url = link["url"]
         label = link["label"]
 
@@ -646,16 +594,14 @@ def find_latest_nishitama_report_url(page_html):
             else -1
         )
 
-        candidates.append(
-            {
-                "score": score,
-                "year": year,
-                "week": week,
-                "position": position,
-                "url": url,
-                "label": label,
-            }
-        )
+        candidates.append({
+            "score": score,
+            "year": year,
+            "week": week,
+            "position": position,
+            "url": url,
+            "label": label,
+        })
 
     if not candidates:
         raise ValueError(
@@ -687,12 +633,6 @@ def find_latest_nishitama_report_url(page_html):
 
 
 def resolve_pdf_bytes(report_url):
-    """
-    週報リンクからPDF本体を取得する。
-
-    URLが直接PDFでない場合は、
-    遷移先HTML内のPDFリンクを探す。
-    """
 
     first_bytes = fetch_bytes(
         report_url
@@ -711,6 +651,7 @@ def resolve_pdf_bytes(report_url):
         first_html,
         report_url,
     ):
+
         url = link["url"]
         label = link["label"]
 
@@ -726,7 +667,9 @@ def resolve_pdf_bytes(report_url):
             pdf_candidates.append(url)
 
     for pdf_url in pdf_candidates:
+
         try:
+
             pdf_bytes = fetch_bytes(
                 pdf_url
             )
@@ -735,6 +678,7 @@ def resolve_pdf_bytes(report_url):
                 return pdf_bytes, pdf_url
 
         except Exception as error:
+
             print(
                 "PDF候補取得失敗:",
                 pdf_url,
@@ -747,7 +691,6 @@ def resolve_pdf_bytes(report_url):
 
 
 def extract_week_information(pdf_text):
-    """PDFから年、週番号、期間を取得する。"""
 
     normalized = normalize_text(
         pdf_text
@@ -766,19 +709,16 @@ def extract_week_information(pdf_text):
     week = None
 
     for pattern in week_patterns:
+
         match = re.search(
             pattern,
             compact,
         )
 
         if match:
-            year = int(
-                match.group(1)
-            )
 
-            week = int(
-                match.group(2)
-            )
+            year = int(match.group(1))
+            week = int(match.group(2))
 
             break
 
@@ -787,18 +727,20 @@ def extract_week_information(pdf_text):
             "西多摩週報から年・週番号を取得できません"
         )
 
+    period = iso_week_period(
+        year,
+        week,
+    )
+
     complete_match = re.search(
-        (
-            r"(\d{1,2})\s*月\s*(\d{1,2})\s*日"
-            r"\s*[～\-]\s*"
-            r"(\d{1,2})\s*月\s*(\d{1,2})\s*日"
-        ),
+        r"(\d{1,2})\s*月\s*(\d{1,2})\s*日"
+        r"\s*[～\-]\s*"
+        r"(\d{1,2})\s*月\s*(\d{1,2})\s*日",
         normalized,
     )
 
-    period = None
-
     if complete_match:
+
         period = (
             f"{int(complete_match.group(1))}月"
             f"{int(complete_match.group(2))}日～"
@@ -806,111 +748,263 @@ def extract_week_information(pdf_text):
             f"{int(complete_match.group(4))}日"
         )
 
-    if period is None:
-        short_match = re.search(
-            (
-                r"(\d{1,2})\s*月\s*(\d{1,2})\s*日"
-                r"\s*[～\-]\s*"
-                r"(\d{1,2})\s*日"
-            ),
-            normalized,
-        )
-
-        if short_match:
-            month = int(
-                short_match.group(1)
-            )
-
-            period = (
-                f"{month}月"
-                f"{int(short_match.group(2))}日～"
-                f"{month}月"
-                f"{int(short_match.group(3))}日"
-            )
-
-    if period is None:
-        period = iso_week_period(
-            year,
-            week,
-        )
-
     return year, week, period
 
 
-def extract_value_pair(
+# ============================================================
+# 西多摩 定点当たり報告数抽出（修正版）
+# ============================================================
+
+def extract_nishitama_week_headers(pdf_text, latest_week):
+    """
+    PDFの表に記載された週番号を取得する。
+
+    例：
+    41週 42週 43週 44週 45週 46週 47週 48週
+
+    最新週が表の最後にあることを確認する。
+    """
+
+    lines = [
+        normalize_text(line)
+        for line in pdf_text.splitlines()
+        if normalize_text(line)
+    ]
+
+    candidates = []
+
+    for index, line in enumerate(lines):
+
+        # PDF抽出時に見出しが複数行になる場合に対応
+        nearby = " ".join(
+            lines[index:index + 4]
+        )
+
+        weeks = [
+            int(value)
+            for value in re.findall(
+                r"(?<!\d)(\d{1,2})\s*週",
+                nearby,
+            )
+        ]
+
+        if len(weeks) < 2:
+            continue
+
+        # 最新週と前週が連続している見出しを探す
+        for end in range(1, len(weeks)):
+
+            if (
+                weeks[end] == latest_week
+                and weeks[end - 1] == latest_week - 1
+            ):
+
+                # 最新週で終わる連続した週番号を取得
+                start = end - 1
+
+                while (
+                    start > 0
+                    and weeks[start - 1] == weeks[start] - 1
+                ):
+                    start -= 1
+
+                sequence = weeks[start:end + 1]
+
+                candidates.append(sequence)
+
+    if not candidates:
+        raise ValueError(
+            "西多摩週報の表から"
+            "最新週と前週の列見出しを確認できません"
+        )
+
+    # 最も長い連続した週番号の並びを採用
+    selected = max(
+        candidates,
+        key=len,
+    )
+
+    print(
+        "西多摩週報・表の週番号:",
+        selected,
+    )
+
+    return selected
+
+
+def extract_nishitama_rate_row(
     pdf_text,
     disease_patterns,
+    week_headers,
 ):
     """
-    PDFから最新値と前週値を取得する。
+    感染症の行から定点当たり報告数を取得する。
 
-    想定形式:
-    インフルエンザ 5.07（3.07）
-    新型コロナウイルス感染症 0.79（0.29）
+    PDFの表：
+    感染症名
+    報告人数（定点当たり報告数）
+
+    例：
+    新型コロナウイルス感染症
+    24 (1.71) 13 (0.93) ... 14 (1.00)
+
+    括弧の外側：報告人数
+    括弧の内側：定点当たり報告数
+
+    必ず括弧内の数値を使用する。
     """
 
     compact = compact_text(
         pdf_text
     )
 
-    for disease_pattern in disease_patterns:
-        patterns = [
-            (
-                disease_pattern
-                + r"[:：]?"
-                + r".{0,50}?"
-                + r"(\d+(?:\.\d+)?)"
-                + r"\("
-                + r"(\d+(?:\.\d+)?)"
-                + r"\)"
+    # 感染症名の開始位置を特定
+    disease_match = None
+
+    for pattern in disease_patterns:
+
+        match = re.search(
+            pattern,
+            compact,
+            flags=re.IGNORECASE,
+        )
+
+        if match:
+            disease_match = match
+            break
+
+    if disease_match is None:
+        raise ValueError(
+            "西多摩週報に対象感染症名がありません"
+        )
+
+    # 対象感染症の直後から解析
+    start_position = disease_match.end()
+
+    # 別の感染症の行を誤って読み込まないよう制限
+    remaining = compact[
+        start_position:start_position + 500
+    ]
+
+    # 報告人数（定点当たり報告数）の組を抽出
+    pair_pattern = (
+        r"(?<![\d.])"
+        r"(\d+)"
+        r"\("
+        r"(\d+(?:\.\d+)?)"
+        r"\)"
+    )
+
+    pairs = re.findall(
+        pair_pattern,
+        remaining,
+    )
+
+    required_count = len(
+        week_headers
+    )
+
+    if len(pairs) < required_count:
+        raise ValueError(
+            "西多摩週報の感染症行から"
+            f"{required_count}週分の定点値を"
+            "取得できません。"
+            f"検出数={len(pairs)}"
+        )
+
+    # 週数と同じ数の組が存在することを確認
+    # 余分な組がある場合は誤取得防止のため停止
+    if len(pairs) > required_count:
+
+        # 最新週の後に別の感染症の値が続く可能性があるため
+        # 先頭の必要週数のみ採用する
+        pairs = pairs[:required_count]
+
+    values = {}
+
+    for week, pair in zip(
+        week_headers,
+        pairs,
+    ):
+
+        reported_cases = int(
+            pair[0]
+        )
+
+        per_sentinel = float(
+            pair[1]
+        )
+
+        if (
+            reported_cases < 0
+            or per_sentinel < 0
+            or per_sentinel > 500
+        ):
+            raise ValueError(
+                "西多摩週報の数値が想定範囲外です"
+            )
+
+        values[week] = {
+            "reportedCases": reported_cases,
+            "perSentinel": round(
+                per_sentinel,
+                2,
             ),
-            (
-                disease_pattern
-                + r"[:：]?"
-                + r".{0,50}?"
-                + r"(\d+(?:\.\d+)?)"
-                + r"[前週比]"
-                + r".{0,20}?"
-                + r"(\d+(?:\.\d+)?)"
-            ),
-        ]
+        }
 
-        for pattern in patterns:
-            match = re.search(
-                pattern,
-                compact,
-                flags=re.IGNORECASE,
-            )
+    print(
+        "西多摩・週別抽出結果:",
+        json.dumps(
+            values,
+            ensure_ascii=False,
+        ),
+    )
 
-            if not match:
-                continue
+    return values
 
-            current_value = float(
-                match.group(1)
-            )
 
-            previous_value = float(
-                match.group(2)
-            )
+def extract_nishitama_value_pair(
+    pdf_text,
+    disease_patterns,
+    latest_week,
+    week_headers,
+):
+    """
+    最新週と前週の定点当たり報告数を返す。
 
-            if (
-                current_value < 0
-                or previous_value < 0
-                or current_value > 500
-                or previous_value > 500
-            ):
-                continue
+    固定の列番号は使用しない。
+    """
 
-            return (
-                current_value,
-                previous_value,
-            )
+    values = extract_nishitama_rate_row(
+        pdf_text,
+        disease_patterns,
+        week_headers,
+    )
 
-    return None, None
+    previous_week = latest_week - 1
+
+    if latest_week not in values:
+        raise ValueError(
+            f"第{latest_week}週の定点値がありません"
+        )
+
+    if previous_week not in values:
+        raise ValueError(
+            f"第{previous_week}週の定点値がありません"
+        )
+
+    current = values[
+        latest_week
+    ]["perSentinel"]
+
+    previous = values[
+        previous_week
+    ]["perSentinel"]
+
+    return current, previous
 
 
 def get_nishitama_data():
-    """西多摩保健所公式週報から感染症情報を取得する。"""
 
     page_html = fetch_text(
         NISHITAMA_WEEKLY_PAGE_URL
@@ -932,17 +1026,24 @@ def get_nishitama_data():
         pdf_text
     )
 
+    week_headers = extract_nishitama_week_headers(
+        pdf_text,
+        week,
+    )
+
     influenza_value, influenza_previous = (
-        extract_value_pair(
+        extract_nishitama_value_pair(
             pdf_text,
             [
                 r"インフルエンザ",
             ],
+            week,
+            week_headers,
         )
     )
 
     covid_value, covid_previous = (
-        extract_value_pair(
+        extract_nishitama_value_pair(
             pdf_text,
             [
                 r"新型コロナウイルス感染症",
@@ -950,22 +1051,10 @@ def get_nishitama_data():
                 r"新型コロナ",
                 r"COVID-?19",
             ],
+            week,
+            week_headers,
         )
     )
-
-    if influenza_value is None:
-        raise ValueError(
-            "西多摩週報から"
-            "インフルエンザの最新値・前週値を"
-            "取得できません"
-        )
-
-    if covid_value is None:
-        raise ValueError(
-            "西多摩週報から"
-            "新型コロナの最新値・前週値を"
-            "取得できません"
-        )
 
     influenza = make_record(
         value=influenza_value,
@@ -996,6 +1085,7 @@ def get_nishitama_data():
             "year": year,
             "week": week,
             "period": period,
+            "weekHeaders": week_headers,
             "influenzaValue": influenza_value,
             "influenzaPrevious": influenza_previous,
             "covid19Value": covid_value,
@@ -1004,12 +1094,11 @@ def get_nishitama_data():
     }
 
 
-# =============================================================================
+# ============================================================
 # 東京都インフルエンザ
-# =============================================================================
+# ============================================================
 
 def find_tokyo_flu_excel_url(top_html):
-    """東京都公式ページから患者報告数Excelを取得する。"""
 
     candidates = []
 
@@ -1017,6 +1106,7 @@ def find_tokyo_flu_excel_url(top_html):
         top_html,
         TOKYO_FLU_TOP_URL,
     ):
+
         url = link["url"]
         label = link["label"]
         lower_url = url.lower()
@@ -1045,7 +1135,6 @@ def find_tokyo_flu_excel_url(top_html):
 
 
 def parse_week_header(value):
-    """Excelの週番号見出しを解析する。"""
 
     text = compact_text(
         value
@@ -1070,12 +1159,12 @@ def parse_week_header(value):
 
 
 def find_tokyo_flu_records(workbook):
-    """東京都Excelから最新週と前週を取得する。"""
 
     now = datetime.now(JST)
     candidates = []
 
     for sheet in workbook.worksheets:
+
         print(
             "東京都Excel解析シート:",
             sheet.title,
@@ -1088,12 +1177,14 @@ def find_tokyo_flu_records(workbook):
             1,
             min(sheet.max_row, 40) + 1,
         ):
+
             found = {}
 
             for column in range(
                 1,
                 sheet.max_column + 1,
             ):
+
                 week = parse_week_header(
                     sheet.cell(
                         row=row,
@@ -1105,6 +1196,7 @@ def find_tokyo_flu_records(workbook):
                     found[column] = week
 
             if len(found) > len(week_columns):
+
                 header_row = row
                 week_columns = found
 
@@ -1118,6 +1210,7 @@ def find_tokyo_flu_records(workbook):
             header_row + 1,
             sheet.max_row + 1,
         ):
+
             labels = [
                 compact_text(
                     sheet.cell(
@@ -1127,10 +1220,7 @@ def find_tokyo_flu_records(workbook):
                 ).lower()
                 for column in range(
                     1,
-                    min(
-                        sheet.max_column,
-                        10,
-                    ) + 1,
+                    min(sheet.max_column, 10) + 1,
                 )
             ]
 
@@ -1153,10 +1243,7 @@ def find_tokyo_flu_records(workbook):
             ):
                 sentinel_row = row
 
-        if (
-            total_row is None
-            or sentinel_row is None
-        ):
+        if total_row is None or sentinel_row is None:
             continue
 
         sheet_text = " ".join(
@@ -1182,11 +1269,13 @@ def find_tokyo_flu_records(workbook):
         )
 
         if season_match:
+
             season_start_year = int(
                 season_match.group(1)
             )
 
         else:
+
             season_start_year = (
                 now.year
                 if now.month >= 8
@@ -1194,6 +1283,7 @@ def find_tokyo_flu_records(workbook):
             )
 
         for column, week in week_columns.items():
+
             total = number(
                 sheet.cell(
                     row=total_row,
@@ -1222,6 +1312,7 @@ def find_tokyo_flu_records(workbook):
             )
 
             try:
+
                 week_end = date.fromisocalendar(
                     year,
                     week,
@@ -1234,21 +1325,17 @@ def find_tokyo_flu_records(workbook):
             if week_end > now.date():
                 continue
 
-            candidates.append(
-                {
-                    "year": year,
-                    "week": week,
-                    "value": round(
-                        total / sentinel_count,
-                        2,
-                    ),
-                    "reportedCases": int(total),
-                    "sentinelCount": int(
-                        sentinel_count
-                    ),
-                    "sheet": sheet.title,
-                }
-            )
+            candidates.append({
+                "year": year,
+                "week": week,
+                "value": round(
+                    total / sentinel_count,
+                    2,
+                ),
+                "reportedCases": int(total),
+                "sentinelCount": int(sentinel_count),
+                "sheet": sheet.title,
+            })
 
     if not candidates:
         raise ValueError(
@@ -1259,6 +1346,7 @@ def find_tokyo_flu_records(workbook):
     unique_records = {}
 
     for item in candidates:
+
         key = (
             item["year"],
             item["week"],
@@ -1296,7 +1384,6 @@ def find_tokyo_flu_records(workbook):
 
 
 def get_tokyo_influenza_data():
-    """東京都公式Excelからインフルエンザ情報を取得する。"""
 
     top_html = fetch_text(
         TOKYO_FLU_TOP_URL
@@ -1328,10 +1415,9 @@ def get_tokyo_influenza_data():
     )
 
     try:
-        latest, previous = (
-            find_tokyo_flu_records(
-                workbook
-            )
+
+        latest, previous = find_tokyo_flu_records(
+            workbook
         )
 
     finally:
@@ -1356,13 +1442,8 @@ def get_tokyo_influenza_data():
         source_url=excel_url,
     )
 
-    record["reportedCases"] = (
-        latest["reportedCases"]
-    )
-
-    record["sentinelCount"] = (
-        latest["sentinelCount"]
-    )
+    record["reportedCases"] = latest["reportedCases"]
+    record["sentinelCount"] = latest["sentinelCount"]
 
     record["previousReportedCases"] = (
         previous["reportedCases"]
@@ -1376,17 +1457,11 @@ def get_tokyo_influenza_data():
     return record
 
 
-# =============================================================================
+# ============================================================
 # 東京都新型コロナ
-# =============================================================================
+# ============================================================
 
 def find_latest_tokyo_weekly_pdf(page_html):
-    """
-    東京都感染症週報ページから最新PDFを検出する。
-
-    想定URL:
-    https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/46.pdf
-    """
 
     now = datetime.now(JST)
     candidates = []
@@ -1395,6 +1470,7 @@ def find_latest_tokyo_weekly_pdf(page_html):
         page_html,
         TOKYO_WEEKLY_PAGE_URL,
     ):
+
         url = link["url"]
         label = link["label"]
 
@@ -1409,15 +1485,11 @@ def find_latest_tokyo_weekly_pdf(page_html):
         if not match:
             continue
 
-        year = int(
-            match.group(1)
-        )
-
-        week = int(
-            match.group(2)
-        )
+        year = int(match.group(1))
+        week = int(match.group(2))
 
         try:
+
             week_end = date.fromisocalendar(
                 year,
                 week,
@@ -1430,14 +1502,12 @@ def find_latest_tokyo_weekly_pdf(page_html):
         if week_end > now.date():
             continue
 
-        candidates.append(
-            {
-                "year": year,
-                "week": week,
-                "url": url,
-                "label": label,
-            }
-        )
+        candidates.append({
+            "year": year,
+            "week": week,
+            "url": url,
+            "label": label,
+        })
 
     if not candidates:
         raise ValueError(
@@ -1466,7 +1536,6 @@ def find_latest_tokyo_weekly_pdf(page_html):
 
 
 def make_tokyo_weekly_pdf_url(year, week):
-    """年と週番号から東京都感染症週報PDFのURLを生成する。"""
 
     return (
         f"{TOKYO_WEEKLY_PDF_BASE_URL}/"
@@ -1479,20 +1548,6 @@ def extract_table_row_values(
     row_label,
     require_decimals,
 ):
-    """
-    pypdfで抽出した表から指定行の数値を取得する。
-
-    次の両方に対応する。
-
-    Markdown風:
-    | 東京都 | 7.72 | 0.73 | 66.24 |
-
-    通常テキスト:
-    東京都 7.72 0.73 66.24
-
-    数値の区切りを保持するため、
-    compact_textは使用しない。
-    """
 
     lines = [
         normalize_text(line)
@@ -1503,6 +1558,7 @@ def extract_table_row_values(
     candidates = []
 
     for index, line in enumerate(lines):
+
         if row_label not in line:
             continue
 
@@ -1514,8 +1570,7 @@ def extract_table_row_values(
 
         nearby = " ".join(
             lines[
-                index:
-                min(
+                index:min(
                     index + 3,
                     len(lines),
                 )
@@ -1529,6 +1584,7 @@ def extract_table_row_values(
         )
 
         if require_decimals:
+
             values = [
                 float(value)
                 for value in re.findall(
@@ -1540,6 +1596,7 @@ def extract_table_row_values(
             ]
 
         else:
+
             values = [
                 int(
                     value.replace(",", "")
@@ -1555,13 +1612,11 @@ def extract_table_row_values(
         if len(values) < 2:
             continue
 
-        candidates.append(
-            {
-                "index": index,
-                "line": nearby,
-                "values": values,
-            }
-        )
+        candidates.append({
+            "index": index,
+            "line": nearby,
+            "values": values,
+        })
 
     if not candidates:
         raise ValueError(
@@ -1576,18 +1631,9 @@ def select_tokyo_respiratory_row(
     candidates,
     influenza_reference=None,
 ):
-    """
-    東京都行または東京都合計行のうち、
-    インフルエンザ・新型コロナ・ARIが並ぶ行を特定する。
-
-    定点値:
-    東京都 7.72 0.73 66.24
-
-    報告数:
-    東京都合計 3,234 307 27,753
-    """
 
     if influenza_reference is not None:
+
         matched = [
             candidate
             for candidate in candidates
@@ -1610,14 +1656,6 @@ def extract_tokyo_covid_rate(
     pdf_text,
     influenza_reference=None,
 ):
-    """
-    東京都全体の新型コロナ定点当たり報告数を取得する。
-
-    呼吸器系の東京都行の列順:
-    1列目 インフルエンザ
-    2列目 新型コロナ
-    3列目 急性呼吸器感染症
-    """
 
     candidates = extract_table_row_values(
         pdf_text=pdf_text,
@@ -1711,16 +1749,9 @@ def extract_tokyo_covid_reported_cases(
     pdf_text,
     influenza_reference=None,
 ):
-    """
-    東京都全体の新型コロナ報告数を取得する。
-
-    呼吸器系の東京都合計行の列順:
-    1列目 インフルエンザ
-    2列目 新型コロナ
-    3列目 急性呼吸器感染症
-    """
 
     try:
+
         candidates = extract_table_row_values(
             pdf_text=pdf_text,
             row_label="東京都合計",
@@ -1728,6 +1759,7 @@ def extract_tokyo_covid_reported_cases(
         )
 
     except ValueError as error:
+
         print(
             "東京都新型コロナ報告数取得エラー:",
             repr(error),
@@ -1760,6 +1792,7 @@ def extract_tokyo_covid_reported_cases(
         and 0 <= covid_count <= 1000000
         and 0 <= ari_count <= 1000000
     ):
+
         print(
             "東京都報告数が想定範囲外:",
             values[:3],
@@ -1771,6 +1804,7 @@ def extract_tokyo_covid_reported_cases(
         influenza_reference is not None
         and influenza_count != influenza_reference
     ):
+
         print(
             "東京都インフル報告数の照合不一致:",
             {
@@ -1807,13 +1841,6 @@ def get_tokyo_covid19_data(
     previous_flu_value,
     current_flu_cases=None,
 ):
-    """
-    最新週と前週の東京都感染症週報PDFから
-    東京都全体の新型コロナ情報を取得する。
-
-    東京都インフルエンザExcelの値を照合に使用し、
-    小児科系の東京都行を誤採用しないようにする。
-    """
 
     page_html = fetch_text(
         TOKYO_WEEKLY_PAGE_URL
@@ -1836,18 +1863,14 @@ def get_tokyo_covid19_data(
         influenza_reference=current_flu_value,
     )
 
-    reported_cases = (
-        extract_tokyo_covid_reported_cases(
-            pdf_text=latest_pdf_text,
-            influenza_reference=current_flu_cases,
-        )
+    reported_cases = extract_tokyo_covid_reported_cases(
+        pdf_text=latest_pdf_text,
+        influenza_reference=current_flu_cases,
     )
 
-    previous_year, previous_week = (
-        previous_iso_week(
-            latest_report["year"],
-            latest_report["week"],
-        )
+    previous_year, previous_week = previous_iso_week(
+        latest_report["year"],
+        latest_report["week"],
     )
 
     previous_url = make_tokyo_weekly_pdf_url(
@@ -1886,23 +1909,18 @@ def get_tokyo_covid19_data(
         source_url=latest_report["url"],
     )
 
-    record["reportedCases"] = (
-        reported_cases
-    )
+    record["reportedCases"] = reported_cases
 
-    record["previousSourceUrl"] = (
-        previous_url
-    )
+    record["previousSourceUrl"] = previous_url
 
     return record
 
 
-# =============================================================================
+# ============================================================
 # status.json生成
-# =============================================================================
+# ============================================================
 
 def main():
-    """感染症情報を取得してstatus.jsonを更新する。"""
 
     previous = load_previous_status()
 
@@ -1915,14 +1933,13 @@ def main():
         "%Y-%m-%d %H:%M"
     )
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------
     # 西多摩
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------
 
     try:
-        nishitama_result = (
-            get_nishitama_data()
-        )
+
+        nishitama_result = get_nishitama_data()
 
         nishitama_influenza = (
             nishitama_result["influenza"]
@@ -1937,6 +1954,7 @@ def main():
         )
 
     except Exception as error:
+
         print(
             "西多摩感染症情報取得エラー:",
             repr(error),
@@ -1966,38 +1984,30 @@ def main():
             "fallback": "previousStatus",
         }
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------
     # 東京都インフルエンザ
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------
 
     tokyo_flu_current_value = None
     tokyo_flu_previous_value = None
     tokyo_flu_current_cases = None
 
     try:
-        tokyo_influenza = (
-            get_tokyo_influenza_data()
-        )
+
+        tokyo_influenza = get_tokyo_influenza_data()
 
         tokyo_flu_current_value = (
-            tokyo_influenza.get(
-                "perSentinel"
-            )
+            tokyo_influenza.get("perSentinel")
         )
 
         tokyo_flu_previous_value = (
-            tokyo_influenza.get(
-                "previousPerSentinel"
-            )
+            tokyo_influenza.get("previousPerSentinel")
         )
 
         tokyo_flu_current_cases = (
-            tokyo_influenza.get(
-                "reportedCases"
-            )
+            tokyo_influenza.get("reportedCases")
         )
 
-        # 内部照合用データはstatus.jsonに出さない。
         tokyo_influenza.pop(
             "_latestRaw",
             None,
@@ -2009,6 +2019,7 @@ def main():
         )
 
     except Exception as error:
+
         print(
             "東京都インフルエンザ取得エラー:",
             repr(error),
@@ -2026,21 +2037,15 @@ def main():
         )
 
         tokyo_flu_current_value = (
-            tokyo_influenza.get(
-                "perSentinel"
-            )
+            tokyo_influenza.get("perSentinel")
         )
 
         tokyo_flu_previous_value = (
-            tokyo_influenza.get(
-                "previousPerSentinel"
-            )
+            tokyo_influenza.get("previousPerSentinel")
         )
 
         tokyo_flu_current_cases = (
-            tokyo_influenza.get(
-                "reportedCases"
-            )
+            tokyo_influenza.get("reportedCases")
         )
 
         debug["tokyoInfluenza"] = {
@@ -2049,11 +2054,12 @@ def main():
             "fallback": "previousStatus",
         }
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------
     # 東京都新型コロナ
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------
 
     try:
+
         if tokyo_flu_current_value is None:
             raise ValueError(
                 "東京都コロナ抽出の照合に必要な"
@@ -2067,20 +2073,15 @@ def main():
             )
 
         tokyo_covid19 = get_tokyo_covid19_data(
-            current_flu_value=(
-                float(
-                    tokyo_flu_current_value
-                )
+            current_flu_value=float(
+                tokyo_flu_current_value
             ),
-            previous_flu_value=(
-                float(
-                    tokyo_flu_previous_value
-                )
+            previous_flu_value=float(
+                tokyo_flu_previous_value
             ),
             current_flu_cases=(
                 int(tokyo_flu_current_cases)
-                if tokyo_flu_current_cases
-                is not None
+                if tokyo_flu_current_cases is not None
                 else None
             ),
         )
@@ -2089,10 +2090,8 @@ def main():
             "sourceUrl": tokyo_covid19.get(
                 "sourceUrl"
             ),
-            "previousSourceUrl": (
-                tokyo_covid19.get(
-                    "previousSourceUrl"
-                )
+            "previousSourceUrl": tokyo_covid19.get(
+                "previousSourceUrl"
             ),
             "year": tokyo_covid19.get(
                 "year"
@@ -2103,25 +2102,18 @@ def main():
             "value": tokyo_covid19.get(
                 "perSentinel"
             ),
-            "previousValue": (
-                tokyo_covid19.get(
-                    "previousPerSentinel"
-                )
+            "previousValue": tokyo_covid19.get(
+                "previousPerSentinel"
             ),
-            "reportedCases": (
-                tokyo_covid19.get(
-                    "reportedCases"
-                )
+            "reportedCases": tokyo_covid19.get(
+                "reportedCases"
             ),
-            "fluReference": (
-                tokyo_flu_current_value
-            ),
-            "previousFluReference": (
-                tokyo_flu_previous_value
-            ),
+            "fluReference": tokyo_flu_current_value,
+            "previousFluReference": tokyo_flu_previous_value,
         }
 
     except Exception as error:
+
         print(
             "東京都新型コロナ取得エラー:",
             repr(error),
@@ -2142,17 +2134,13 @@ def main():
             "errorType": type(error).__name__,
             "errorMessage": str(error),
             "fallback": "previousStatus",
-            "fluReference": (
-                tokyo_flu_current_value
-            ),
-            "previousFluReference": (
-                tokyo_flu_previous_value
-            ),
+            "fluReference": tokyo_flu_current_value,
+            "previousFluReference": tokyo_flu_previous_value,
         }
 
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------
     # status.json
-    # -------------------------------------------------------------------------
+    # --------------------------------------------------------
 
     status = {
         "updated": now_text,
@@ -2184,8 +2172,8 @@ def main():
         exist_ok=True,
     )
 
-    temporary_file = (
-        STATUS_FILE.with_suffix(".tmp")
+    temporary_file = STATUS_FILE.with_suffix(
+        ".tmp"
     )
 
     temporary_file.write_text(
@@ -2193,19 +2181,16 @@ def main():
             status,
             ensure_ascii=False,
             indent=2,
-        )
-        + "\n",
+        ) + "\n",
         encoding="utf-8",
     )
 
-    # 正常なJSONとして読み込めることを確認する。
     json.loads(
         temporary_file.read_text(
             encoding="utf-8"
         )
     )
 
-    # 正常な場合だけstatus.jsonへ置き換える。
     temporary_file.replace(
         STATUS_FILE
     )
