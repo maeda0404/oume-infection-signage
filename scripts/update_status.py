@@ -11,6 +11,10 @@ data/status.json 生成スクリプト
 
 取得失敗時は前回の有効値を維持する。
 取得できなかった値を0.00として出力しない。
+
+西多摩PDFの抽出処理を修正。
+感染症名、週番号、報告人数、定点当たり報告数を
+対応させて抽出する。
 """
 
 import gzip
@@ -61,7 +65,7 @@ TOKYO_WEEKLY_PDF_BASE_URL = (
 
 USER_AGENT = (
     "Mozilla/5.0 "
-    "Nishitama-Infection-Signage/4.0"
+    "Nishitama-Infection-Signage/4.1"
 )
 
 
@@ -146,10 +150,10 @@ def fetch_bytes(url, retries=3):
 
                 raw = response.read()
 
-            if raw[:2] == b"\x1f\x8b":
-                return gzip.decompress(raw)
+                if raw[:2] == b"\x1f\x8b":
+                    return gzip.decompress(raw)
 
-            return raw
+                return raw
 
         except Exception as error:
 
@@ -755,14 +759,33 @@ def extract_week_information(pdf_text):
 # 西多摩 定点当たり報告数抽出（修正版）
 # ============================================================
 
-def extract_nishitama_week_headers(pdf_text, latest_week):
+NISHITAMA_DISEASE_NAMES = [
+    "インフルエンザ",
+    "新型コロナウイルス感染症",
+    "RSウイルス感染症",
+    "咽頭結膜熱",
+    "A群溶血性レンサ球菌咽頭炎",
+    "感染性胃腸炎",
+    "水痘",
+    "手足口病",
+    "伝染性紅斑",
+    "突発性発しん",
+    "ヘルパンギーナ",
+    "流行性耳下腺炎",
+    "流行性角結膜炎",
+    "マイコプラズマ肺炎",
+    "急性呼吸器感染症",
+]
+
+
+def extract_nishitama_week_headers(
+    pdf_text,
+    latest_week,
+):
     """
-    PDFの表に記載された週番号を取得する。
+    PDF内の週番号を取得する。
 
-    例：
-    41週 42週 43週 44週 45週 46週 47週 48週
-
-    最新週が表の最後にあることを確認する。
+    最新週と前週が連続している表を探す。
     """
 
     lines = [
@@ -775,7 +798,6 @@ def extract_nishitama_week_headers(pdf_text, latest_week):
 
     for index, line in enumerate(lines):
 
-        # PDF抽出時に見出しが複数行になる場合に対応
         nearby = " ".join(
             lines[index:index + 4]
         )
@@ -791,7 +813,6 @@ def extract_nishitama_week_headers(pdf_text, latest_week):
         if len(weeks) < 2:
             continue
 
-        # 最新週と前週が連続している見出しを探す
         for end in range(1, len(weeks)):
 
             if (
@@ -799,7 +820,6 @@ def extract_nishitama_week_headers(pdf_text, latest_week):
                 and weeks[end - 1] == latest_week - 1
             ):
 
-                # 最新週で終わる連続した週番号を取得
                 start = end - 1
 
                 while (
@@ -810,7 +830,8 @@ def extract_nishitama_week_headers(pdf_text, latest_week):
 
                 sequence = weeks[start:end + 1]
 
-                candidates.append(sequence)
+                if len(sequence) >= 2:
+                    candidates.append(sequence)
 
     if not candidates:
         raise ValueError(
@@ -818,7 +839,6 @@ def extract_nishitama_week_headers(pdf_text, latest_week):
             "最新週と前週の列見出しを確認できません"
         )
 
-    # 最も長い連続した週番号の並びを採用
     selected = max(
         candidates,
         key=len,
@@ -832,33 +852,104 @@ def extract_nishitama_week_headers(pdf_text, latest_week):
     return selected
 
 
-def extract_nishitama_rate_row(
+def extract_nishitama_table_section(
     pdf_text,
+    week_headers,
+):
+    """
+    週別表の範囲を特定する。
+
+    PDF全体から感染症名を検索するのではなく、
+    週番号が並んだ表を起点にする。
+    """
+
+    lines = [
+        normalize_text(line)
+        for line in pdf_text.splitlines()
+        if normalize_text(line)
+    ]
+
+    latest_week = week_headers[-1]
+    previous_week = week_headers[-2]
+
+    candidates = []
+
+    for index, line in enumerate(lines):
+
+        nearby = " ".join(
+            lines[index:index + 4]
+        )
+
+        found_weeks = [
+            int(value)
+            for value in re.findall(
+                r"(?<!\d)(\d{1,2})\s*週",
+                nearby,
+            )
+        ]
+
+        if (
+            latest_week not in found_weeks
+            or previous_week not in found_weeks
+        ):
+            continue
+
+        # 表見出しより後ろに感染症名が存在するか確認
+        following = "\n".join(
+            lines[index + 1:index + 100]
+        )
+
+        if (
+            "インフルエンザ" not in following
+            or "新型コロナウイルス感染症" not in following
+        ):
+            continue
+
+        candidates.append({
+            "index": index,
+            "text": following,
+        })
+
+    if not candidates:
+        raise ValueError(
+            "西多摩週報の週別表を特定できません"
+        )
+
+    # 表見出しと感染症名の両方を含む範囲を採用
+    selected = candidates[-1]
+
+    print(
+        "西多摩週別表の開始行:",
+        selected["index"],
+    )
+
+    return selected["text"]
+
+
+def extract_nishitama_rate_row(
+    table_text,
     disease_patterns,
     week_headers,
 ):
     """
-    感染症の行から定点当たり報告数を取得する。
+    指定した感染症の行から週別値を取得する。
 
-    PDFの表：
-    感染症名
-    報告人数（定点当たり報告数）
+    PDF表記例：
 
-    例：
     新型コロナウイルス感染症
     24 (1.71) 13 (0.93) ... 14 (1.00)
 
-    括弧の外側：報告人数
-    括弧の内側：定点当たり報告数
+    括弧外：報告人数
+    括弧内：定点当たり報告数
 
-    必ず括弧内の数値を使用する。
+    感染症名から次の感染症名までを
+    1行分のデータとして扱う。
     """
 
     compact = compact_text(
-        pdf_text
+        table_text
     )
 
-    # 感染症名の開始位置を特定
     disease_match = None
 
     for pattern in disease_patterns:
@@ -875,50 +966,67 @@ def extract_nishitama_rate_row(
 
     if disease_match is None:
         raise ValueError(
-            "西多摩週報に対象感染症名がありません"
+            "週別表に対象感染症名がありません"
         )
 
-    # 対象感染症の直後から解析
     start_position = disease_match.end()
 
-    # 別の感染症の行を誤って読み込まないよう制限
-    remaining = compact[
-        start_position:start_position + 500
+    # 次の感染症名の開始位置を探す
+    end_position = len(compact)
+
+    for disease_name in NISHITAMA_DISEASE_NAMES:
+
+        match = re.search(
+            re.escape(disease_name),
+            compact[start_position:],
+        )
+
+        if match:
+
+            candidate_end = (
+                start_position + match.start()
+            )
+
+            if candidate_end < end_position:
+                end_position = candidate_end
+
+    row_text = compact[
+        start_position:end_position
     ]
+
+    print(
+        "西多摩・対象感染症行:",
+        row_text[:300],
+    )
 
     # 報告人数（定点当たり報告数）の組を抽出
     pair_pattern = (
         r"(?<![\d.])"
         r"(\d+)"
-        r"\("
+        r"\s*\("
         r"(\d+(?:\.\d+)?)"
         r"\)"
     )
 
     pairs = re.findall(
         pair_pattern,
-        remaining,
+        row_text,
     )
 
     required_count = len(
         week_headers
     )
 
-    if len(pairs) < required_count:
+    # 週数と数値の組数が一致することを必須とする
+    if len(pairs) != required_count:
+
         raise ValueError(
-            "西多摩週報の感染症行から"
-            f"{required_count}週分の定点値を"
-            "取得できません。"
-            f"検出数={len(pairs)}"
+            "西多摩週報の感染症行と週番号の"
+            "対応が一致しません。"
+            f"必要週数={required_count}, "
+            f"検出数={len(pairs)}, "
+            f"対象行={row_text[:200]}"
         )
-
-    # 週数と同じ数の組が存在することを確認
-    # 余分な組がある場合は誤取得防止のため停止
-    if len(pairs) > required_count:
-
-        # 最新週の後に別の感染症の値が続く可能性があるため
-        # 先頭の必要週数のみ採用する
-        pairs = pairs[:required_count]
 
     values = {}
 
@@ -944,6 +1052,15 @@ def extract_nishitama_rate_row(
                 "西多摩週報の数値が想定範囲外です"
             )
 
+        # 報告人数0なのに定点値が正の場合は不整合
+        if (
+            reported_cases == 0
+            and per_sentinel > 0
+        ):
+            raise ValueError(
+                "報告人数と定点当たり報告数が不整合です"
+            )
+
         values[week] = {
             "reportedCases": reported_cases,
             "perSentinel": round(
@@ -964,19 +1081,17 @@ def extract_nishitama_rate_row(
 
 
 def extract_nishitama_value_pair(
-    pdf_text,
+    table_text,
     disease_patterns,
     latest_week,
     week_headers,
 ):
     """
     最新週と前週の定点当たり報告数を返す。
-
-    固定の列番号は使用しない。
     """
 
     values = extract_nishitama_rate_row(
-        pdf_text,
+        table_text,
         disease_patterns,
         week_headers,
     )
@@ -1031,9 +1146,14 @@ def get_nishitama_data():
         week,
     )
 
+    table_text = extract_nishitama_table_section(
+        pdf_text,
+        week_headers,
+    )
+
     influenza_value, influenza_previous = (
         extract_nishitama_value_pair(
-            pdf_text,
+            table_text,
             [
                 r"インフルエンザ",
             ],
@@ -1044,7 +1164,7 @@ def get_nishitama_data():
 
     covid_value, covid_previous = (
         extract_nishitama_value_pair(
-            pdf_text,
+            table_text,
             [
                 r"新型コロナウイルス感染症",
                 r"新型コロナ感染症",
@@ -1054,6 +1174,20 @@ def get_nishitama_data():
             week,
             week_headers,
         )
+    )
+
+    print(
+        "西多摩インフルエンザ:",
+        influenza_value,
+        "前週:",
+        influenza_previous,
+    )
+
+    print(
+        "西多摩新型コロナ:",
+        covid_value,
+        "前週:",
+        covid_previous,
     )
 
     influenza = make_record(
