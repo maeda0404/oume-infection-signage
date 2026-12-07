@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-07 13:14",
-  "sourceStatus": "一部取得失敗：西多摩感染症情報",
+  "updated": "2026-12-07 15:55",
+  "sourceStatus": "正常",
   "area": {
     "displayName": "西多摩地域",
     "dataArea": "西多摩保健所管内"
@@ -17,21 +17,21 @@
       "difference": 3.64,
       "trend": "西多摩保健所感染症週報",
       "provisional": true,
-      "dataStatus": "取得失敗・前回値を維持",
+      "dataStatus": "取得成功",
       "sourceUrl": "https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/2026-12-01-170311-607"
     },
     "covid19": {
-      "level": "注意報レベル",
+      "level": "流行中",
       "year": 2026,
       "week": "第48週",
       "weekNumber": 48,
       "period": "11月23日～11月29日",
-      "perSentinel": 24.0,
-      "previousPerSentinel": 1.71,
-      "difference": 22.29,
+      "perSentinel": 1.0,
+      "previousPerSentinel": 1.0,
+      "difference": 0.0,
       "trend": "西多摩保健所感染症週報",
       "provisional": true,
-      "dataStatus": "取得失敗・前回値を維持",
+      "dataStatus": "取得成功",
       "sourceUrl": "https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/2026-12-01-170311-607"
     }
   },
@@ -72,9 +72,25 @@
   },
   "debug": {
     "nishitama": {
-      "errorType": "ValueError",
-      "errorMessage": "西多摩週報の感染症行から8週分の定点値を取得できません。検出数=0",
-      "fallback": "previousStatus"
+      "reportPageUrl": "https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/2026-12-01-170311-607",
+      "sourceUrl": "https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/2026-12-01-170311-607",
+      "year": 2026,
+      "week": 48,
+      "period": "11月23日～11月29日",
+      "weekHeaders": [
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48
+      ],
+      "influenzaValue": 9.0,
+      "influenzaPrevious": 5.36,
+      "covid19Value": 1.0,
+      "covid19Previous": 1.0
     },
     "tokyoCovid19": {
       "sourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/48.pdf",
