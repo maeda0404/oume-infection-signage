@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-10 08:29",
+  "updated": "2026-12-10 20:16",
   "sourceStatus": "正常",
   "area": {
     "displayName": "西多摩地域",
@@ -7,101 +7,101 @@
   },
   "nishitama": {
     "influenza": {
-      "level": "流行中",
+      "level": "注意報レベル",
       "year": 2026,
-      "week": "第48週",
-      "weekNumber": 48,
-      "period": "11月23日～11月29日",
-      "perSentinel": 9.0,
-      "previousPerSentinel": 5.36,
-      "difference": 3.64,
+      "week": "第49週",
+      "weekNumber": 49,
+      "period": "11月30日～12月6日",
+      "perSentinel": 15.43,
+      "previousPerSentinel": 9.0,
+      "difference": 6.43,
       "trend": "西多摩保健所感染症週報",
       "provisional": true,
       "dataStatus": "取得成功",
-      "sourceUrl": "https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/2026-12-01-170311-607"
-    },
-    "covid19": {
-      "level": "流行中",
-      "year": 2026,
-      "week": "第48週",
-      "weekNumber": 48,
-      "period": "11月23日～11月29日",
-      "perSentinel": 1.0,
-      "previousPerSentinel": 1.0,
-      "difference": 0.0,
-      "trend": "西多摩保健所感染症週報",
-      "provisional": true,
-      "dataStatus": "取得成功",
-      "sourceUrl": "https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/2026-12-01-170311-607"
-    }
-  },
-  "tokyo": {
-    "influenza": {
-      "level": "流行中",
-      "year": 2026,
-      "week": "第48週",
-      "weekNumber": 48,
-      "period": "11月23日～11月29日",
-      "perSentinel": 9.55,
-      "previousPerSentinel": 9.24,
-      "difference": 0.31,
-      "trend": "東京都感染症情報センター",
-      "provisional": true,
-      "dataStatus": "取得成功",
-      "sourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/diseases/flu/2026/2026hasseidoko.xlsx",
-      "reportedCases": 4001,
-      "sentinelCount": 419,
-      "previousReportedCases": 3862
+      "sourceUrl": "https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/2026-12-09-115432-777"
     },
     "covid19": {
       "level": "非流行",
       "year": 2026,
-      "week": "第48週",
-      "weekNumber": 48,
-      "period": "11月23日～11月29日",
-      "perSentinel": 0.62,
-      "previousPerSentinel": 0.63,
-      "difference": -0.01,
+      "week": "第49週",
+      "weekNumber": 49,
+      "period": "11月30日～12月6日",
+      "perSentinel": 0.5,
+      "previousPerSentinel": 1.0,
+      "difference": -0.5,
+      "trend": "西多摩保健所感染症週報",
+      "provisional": true,
+      "dataStatus": "取得成功",
+      "sourceUrl": "https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/2026-12-09-115432-777"
+    }
+  },
+  "tokyo": {
+    "influenza": {
+      "level": "注意報レベル",
+      "year": 2026,
+      "week": "第49週",
+      "weekNumber": 49,
+      "period": "11月30日～12月6日",
+      "perSentinel": 15.37,
+      "previousPerSentinel": 9.55,
+      "difference": 5.82,
+      "trend": "東京都感染症情報センター",
+      "provisional": true,
+      "dataStatus": "取得成功",
+      "sourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/diseases/flu/2026/2026hasseidoko.xlsx",
+      "reportedCases": 6408,
+      "sentinelCount": 417,
+      "previousReportedCases": 4001
+    },
+    "covid19": {
+      "level": "非流行",
+      "year": 2026,
+      "week": "第49週",
+      "weekNumber": 49,
+      "period": "11月30日～12月6日",
+      "perSentinel": 0.83,
+      "previousPerSentinel": 0.62,
+      "difference": 0.21,
       "trend": "東京都感染症週報",
       "provisional": true,
       "dataStatus": "取得成功",
-      "sourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/48.pdf",
-      "reportedCases": 259,
-      "previousSourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/47.pdf"
+      "sourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/49.pdf",
+      "reportedCases": 346,
+      "previousSourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/48.pdf"
     }
   },
   "debug": {
     "nishitama": {
-      "reportPageUrl": "https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/2026-12-01-170311-607",
-      "sourceUrl": "https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/2026-12-01-170311-607",
+      "reportPageUrl": "https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/2026-12-09-115432-777",
+      "sourceUrl": "https://www.hokeniryo.metro.tokyo.lg.jp/documents/d/hokeniryo/2026-12-09-115432-777",
       "year": 2026,
-      "week": 48,
-      "period": "11月23日～11月29日",
+      "week": 49,
+      "period": "11月30日～12月6日",
       "weekHeaders": [
-        41,
         42,
         43,
         44,
         45,
         46,
         47,
-        48
+        48,
+        49
       ],
-      "influenzaValue": 9.0,
-      "influenzaPrevious": 5.36,
-      "covid19Value": 1.0,
+      "influenzaValue": 15.43,
+      "influenzaPrevious": 9.0,
+      "covid19Value": 0.5,
       "covid19Previous": 1.0
     },
     "tokyoCovid19": {
-      "sourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/48.pdf",
-      "previousSourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/47.pdf",
+      "sourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/49.pdf",
+      "previousSourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/48.pdf",
       "year": 2026,
-      "week": "第48週",
-      "value": 0.62,
-      "previousValue": 0.63,
-      "reportedCases": 259,
-      "fluReference": 9.55,
-      "previousFluReference": 9.24
+      "week": "第49週",
+      "value": 0.83,
+      "previousValue": 0.62,
+      "reportedCases": 346,
+      "fluReference": 15.37,
+      "previousFluReference": 9.55
     }
   }
 }
