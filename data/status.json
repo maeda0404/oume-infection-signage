@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17 12:13",
+  "updated": "2026-12-17 18:41",
   "sourceStatus": "正常",
   "area": {
     "displayName": "西多摩地域",
@@ -39,35 +39,35 @@
     "influenza": {
       "level": "注意報レベル",
       "year": 2026,
-      "week": "第49週",
-      "weekNumber": 49,
-      "period": "11月30日～12月6日",
-      "perSentinel": 15.37,
-      "previousPerSentinel": 9.55,
-      "difference": 5.82,
+      "week": "第50週",
+      "weekNumber": 50,
+      "period": "12月7日～12月13日",
+      "perSentinel": 16.39,
+      "previousPerSentinel": 15.37,
+      "difference": 1.02,
       "trend": "東京都感染症情報センター",
       "provisional": true,
       "dataStatus": "取得成功",
       "sourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/diseases/flu/2026/2026hasseidoko.xlsx",
-      "reportedCases": 6408,
-      "sentinelCount": 417,
-      "previousReportedCases": 4001
+      "reportedCases": 6866,
+      "sentinelCount": 419,
+      "previousReportedCases": 6426
     },
     "covid19": {
       "level": "非流行",
       "year": 2026,
-      "week": "第49週",
-      "weekNumber": 49,
-      "period": "11月30日～12月6日",
-      "perSentinel": 0.83,
-      "previousPerSentinel": 0.62,
-      "difference": 0.21,
+      "week": "第50週",
+      "weekNumber": 50,
+      "period": "12月7日～12月13日",
+      "perSentinel": 0.85,
+      "previousPerSentinel": 0.83,
+      "difference": 0.02,
       "trend": "東京都感染症週報",
       "provisional": true,
       "dataStatus": "取得成功",
-      "sourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/49.pdf",
-      "reportedCases": 346,
-      "previousSourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/48.pdf"
+      "sourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/50.pdf",
+      "reportedCases": 358,
+      "previousSourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/49.pdf"
     }
   },
   "debug": {
@@ -93,15 +93,15 @@
       "covid19Previous": 0.5
     },
     "tokyoCovid19": {
-      "sourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/49.pdf",
-      "previousSourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/48.pdf",
+      "sourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/50.pdf",
+      "previousSourceUrl": "https://idsc.tmiph.metro.tokyo.lg.jp/assets/weekly/2026/49.pdf",
       "year": 2026,
-      "week": "第49週",
-      "value": 0.83,
-      "previousValue": 0.62,
-      "reportedCases": 346,
-      "fluReference": 15.37,
-      "previousFluReference": 9.55
+      "week": "第50週",
+      "value": 0.85,
+      "previousValue": 0.83,
+      "reportedCases": 358,
+      "fluReference": 16.39,
+      "previousFluReference": 15.37
     }
   }
 }
